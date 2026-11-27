@@ -22,7 +22,8 @@ async function loadShiftAttendance(event) {
     }
     shiftResult.textContent = 'Загрузка данных…';
     try {
-        const response = await fetch(`/api/service/shifts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+        const showInactive = document.getElementById('serviceShiftShowInactive').checked ? '1' : '0';
+        const response = await fetch(`/api/service/shifts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&show_inactive=${showInactive}`);
         if (!response.ok) {
             if (response.status === 403) throw new Error('Нет доступа к отчёту VIP');
             const details = await response.json().catch(() => ({}));
@@ -36,7 +37,8 @@ async function loadShiftAttendance(event) {
         const wrapper = document.createElement('div');
         wrapper.className = 'service-table-wrap';
         const table = document.createElement('table');
-        table.className = 'service-table';
+        table.className = 'service-table calendar-compact';
+        table.style.minWidth = `${180 + data.dates.length * 34}px`;
         const heading = table.createTHead().insertRow();
         const objectHeading = document.createElement('th');
         objectHeading.scope = 'col';
@@ -81,6 +83,11 @@ async function loadShiftAttendance(event) {
         });
         wrapper.appendChild(table);
         shiftResult.replaceChildren(wrapper);
+        if (data.hidden_count) {
+            const note = document.createElement('p');
+            note.textContent = `Скрыто объектов без смен: ${data.hidden_count}. Чтобы увидеть их, включите «Показать объекты без смен».`;
+            shiftResult.appendChild(note);
+        }
         if (data.incomplete.some(Boolean)) {
             const warning = document.createElement('p');
             warning.className = 'service-warning';
@@ -93,6 +100,7 @@ async function loadShiftAttendance(event) {
 }
 
 shiftForm.addEventListener('submit', loadShiftAttendance);
+document.getElementById('serviceShiftShowInactive').addEventListener('change', loadShiftAttendance);
 document.getElementById('serviceShiftExport').addEventListener('click', async () => {
     const from = document.getElementById('serviceShiftFrom').value;
     const to = document.getElementById('serviceShiftTo').value;
@@ -105,7 +113,8 @@ document.getElementById('serviceShiftExport').addEventListener('click', async ()
     button.disabled = true;
     status.textContent = 'Подготовка Excel…';
     try {
-        const query = new URLSearchParams({from, to});
+        const query = new URLSearchParams({from, to,
+            show_inactive: document.getElementById('serviceShiftShowInactive').checked ? '1' : '0'});
         const response = await fetch(`/api/service/shifts.xlsx?${query}`);
         if (!response.ok) {
             const details = await response.json().catch(() => ({}));

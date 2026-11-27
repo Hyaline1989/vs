@@ -9,6 +9,7 @@
         const root=el('demandHistoryResult'),id=++serial;
         if(from>to || (new Date(to)-new Date(from))/86400000>365){root.textContent='Выберите период не более 366 дней.';return;}
         root.textContent='Загрузка…';
+        root.dataset.reportFrom=from;root.dataset.reportTo=to;
         try{
             const r=await fetch('/api/service/demand-history?'+new URLSearchParams({from,to}));
             const data=await r.json().catch(()=>({}));
@@ -19,7 +20,8 @@
             root.append(node('p','Последняя запись в выбранном периоде: '+new Date(data.last_saved_at).toLocaleString('ru-RU')));
             if(data.objects.some(o=>(o.legacy||[]).some(Boolean)))root.append(node('p','† Перенесённые старые значения: прежний механизм сохранял максимумы по категориям, а не последнее значение за день. Дата последней записи может быть датой переноса. Остальные значения — последняя сохранённая потребность.'));
             const wrap=node('div','');wrap.className='service-table-wrap';
-            const table=node('table','');table.className='service-table';
+            const table=node('table','');table.className='service-table calendar-compact';
+            table.style.minWidth=`${180 + data.dates.length * 34}px`;
             const head=table.createTHead().insertRow();head.append(node('th','Объект'));
             data.dates.forEach((day,i)=>{const th=node('th',day.slice(8)+'.'+day.slice(5,7)+(data.priority_saved[i]?'':' *'));th.title=day+(data.priority_saved[i]?'':' — приоритеты не зафиксированы');head.append(th);});
             const body=table.createTBody();
@@ -27,6 +29,7 @@
                 o.counts.forEach((count,i)=>{const c=row.insertCell();c.textContent=count===null?'—':String(count)+(o.legacy?.[i]?' †':'');
                     c.title=count===null?'Потребность за этот день не сохранена':`Потребность: ${count}`;
                     if(o.legacy?.[i])c.title+='; перенесено из старого учёта, не последнее значение дня';
+                    c.dataset.excelValue=JSON.stringify(count);
                     if(o.priorities[i]===true){c.className='demand-priority';c.title+='; зафиксирован приоритет';}
                     else if(count===null)c.className='no-data';
                     if(o.priorities[i]===null)c.title+='; приоритеты не зафиксированы';

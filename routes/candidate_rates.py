@@ -1,6 +1,6 @@
 import sqlite3
 from urllib.parse import urlsplit
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, send_file
 from flask_login import current_user
 from database.db_core import DB_NAME
 import candidate_rates as store
@@ -85,3 +85,16 @@ def save():
     if not isinstance(data, dict):
         raise ValueError('Ожидаются данные ставки')
     return jsonify(store.save_rates(DB_NAME, data, current_user.id, current_user.full_name or current_user.username))
+
+
+@candidate_rates_bp.post('/calculation.xlsx')
+def export_calculation():
+    if request.content_length is None or request.content_length > 12 * 1024 * 1024:
+        return jsonify(error='Слишком большой отчёт'), 413
+    from payroll_export import build_payroll_xlsx
+    try:
+        output, filename = build_payroll_xlsx(request.get_json(silent=True))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return jsonify(error='Загрузите начисления заново и повторите выгрузку'), 400
+    return send_file(output, as_attachment=True, download_name=filename,
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

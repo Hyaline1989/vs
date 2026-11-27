@@ -22,6 +22,12 @@
         .service-table thead, .service-table tfoot { background: #f4e9ec; font-weight: 700; }
         .service-table thead th:first-child, .service-table tfoot th:first-child { z-index: 2; background: #f4e9ec; }
         .service-table .no-data { background: #fff4d9; color: #775700; }
+        /* Компактный календарь только для смен и истории потребности. */
+        .service-table.calendar-compact { table-layout: fixed; }
+        .service-table.calendar-compact th,
+        .service-table.calendar-compact td { min-width: 0; padding: 7px 2px; font-size: 12px; }
+        .service-table.calendar-compact thead th:not(:first-child) { font-size: 11px; white-space: normal; overflow-wrap: anywhere; }
+        .service-table.calendar-compact th:first-child { min-width: 0; width: 180px; padding: 7px 8px; white-space: normal; overflow-wrap: anywhere; }
         .service-warning { margin-top: 14px; color: #775700; }
         .vip-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }
         .vip-tabs button { padding:10px 16px; border:1px solid var(--primary); border-radius:8px; background:white; color:var(--primary); cursor:pointer; }
@@ -44,8 +50,19 @@
             <button type="button" data-vip="shifts" aria-pressed="true">Смены по табелям</button>
             <button type="button" data-vip="rotations" aria-pressed="false">Продолжительность вахты</button>
             <button type="button" data-vip="demand" aria-pressed="false">История потребности</button>
+            <button type="button" data-vip="recruitment" aria-pressed="false">Результаты подбора</button>
         </nav>
         <div class="panel-card service-card">
+        <section id="vip-recruitment" class="vip-pane" hidden>
+            <h2>Результаты подбора</h2>
+            <form class="service-filters" id="recruitmentForm">
+                <label>С<input id="recruitmentFrom" type="date" value="{{ month_start }}" required></label>
+                <label>По<input id="recruitmentTo" type="date" value="{{ today }}" required></label>
+                <button type="submit">Показать</button>
+            </form>
+            <p>Период по дате направления. Заселение, первая и пятая смены учитываются и после окончания выбранного периода. Адаптированы — отработали 5 смен.</p>
+            <div id="recruitmentResult" aria-live="polite">Выберите период и нажмите «Показать».</div>
+        </section>
         <section id="vip-shifts" class="vip-pane">
         <h2>Смены по табелям</h2>
         <form class="service-filters" id="serviceShiftForm">
@@ -58,6 +75,7 @@
             <button type="submit">Показать</button>
             <button id="serviceShiftRefresh" type="button">Обновить данные</button>
             <button id="serviceShiftExport" type="button">Скачать Excel</button>
+            <label><input id="serviceShiftShowInactive" type="checkbox"> Показать объекты без смен</label>
         </form>
         <p id="serviceShiftRefreshStatus" role="status" aria-live="polite"></p>
         <p id="serviceShiftExportStatus" role="status" aria-live="polite"></p>
@@ -101,5 +119,7 @@
 <script src="{{ url_for('static', filename='service.js') }}"></script>
 <script src="{{ url_for('static', filename='rotation_duration.js') }}"></script>
 <script src="{{ url_for('static', filename='demand_history.js') }}"></script>
+<script src="{{ url_for('static', filename='recruitment_results.js') }}"></script>
+<script src="{{ url_for('static', filename='vip_export.js') }}"></script>
 </body>
 </html>

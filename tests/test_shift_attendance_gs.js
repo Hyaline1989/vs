@@ -65,3 +65,31 @@ assert.equal(combined.counts[1], 1, 'Смена на другом листе у�
 assert.equal(combined.counts[30], null, 'Неполный календарь не становится нулём');
 const ordinary = context.api.summarizeShiftAttendanceSource_(['Другой объект', 'id'], 2026, 10);
 assert.equal(ordinary.reasons[0], 'sheet_ambiguous', 'Без настройки сохраняется прежнее поведение');
+
+// Ноябрь Мираторга: даты с K, ФИО с A, на первой смене A1 = «ф».
+const novemberHeader = Array(40).fill('');
+novemberHeader[0] = 'ФИО';
+for (let day = 1; day <= 30; day++) novemberHeader[9 + day] = String(day);
+function novemberRow(name, first, second) {
+    const values = Array(40).fill('');
+    values[0] = name; values[10] = first; values[11] = second;
+    return values;
+}
+const november = ['Ноябрь ББ 2026 с 15:00', 'Ноябрь ББ 2026 с 08:00', 'Ноябрь КРС 2026']
+    .map((name, index) => {
+        const h = novemberHeader.slice();
+        if (!index) h[0] = 'ф';
+        const part = sheet([h, novemberRow('', '22', '11'), novemberRow('', '2', '1'),
+            novemberRow(index === 2 ? 'Петров Пётр' : 'Иванов Иван', '11', index === 1 ? '11' : '')]);
+        part.getName = () => name;
+        return part;
+    });
+context.SpreadsheetApp.openById = () => ({getSheets: () => november});
+vm.runInContext('this.miratorgSource = DEPARTURE_SOURCES.find(s => s[0] === "Мираторг ББ");', context);
+const fixed = context.api.summarizeShiftAttendanceSource_(context.miratorgSource, 2026, 11);
+assert.equal(fixed.counts[0], 2, 'Три смены объединены, дубли и строки итогов не учитываются');
+assert.equal(fixed.counts[1], 1);
+assert.equal(fixed.counts[24], 0);
+assert.ok(fixed.reasons.every(reason => reason === null));
+const unconfigured = context.api.summarizeShiftAttendanceSource_(['Другой объект', 'id', {mergeMiratorgShifts: true}], 2026, 11);
+assert.equal(unconfigured.reasons[0], 'layout_unknown', 'Для остальных объектов распознавание не ослаблено');

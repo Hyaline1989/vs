@@ -76,7 +76,7 @@ def read_snapshot(month, store_dir=STORE_DIR):
         return None
 
 
-def report_for_period(start, end, store_dir=STORE_DIR):
+def report_for_period(start, end, store_dir=STORE_DIR, *, show_inactive=False, today=None):
     """Собрать дневные числа из месячных сводок, не складывая людей за период."""
     dates = []
     day = start
@@ -95,8 +95,31 @@ def report_for_period(start, end, store_dir=STORE_DIR):
     }
     names = sorted({name for rows in objects_by_month.values() for name in rows},
                    key=str.casefold)
+    today = today or datetime.now(timezone(timedelta(hours=3))).date()
+    current_month = today.strftime('%Y-%m')
+
+    def inactive_for_month(name, month):
+        # До 10-го и для будущих месяцев отсутствие смен ещё не показатель.
+        if month > current_month or (month == current_month and today.day < 10):
+            return False
+        source = objects_by_month.get(month, {}).get(name)
+        if source is None:
+            return False
+        values = source['counts'][:today.day] if month == current_month else source['counts']
+        reasons = source.get('reasons', [])
+        # Отсутствие месячного листа — неактивный объект; остальные ошибки видимы.
+        return bool(values) and all(
+            value == 0 or (value is None and index < len(reasons)
+                           and reasons[index] == 'sheet_missing')
+            for index, value in enumerate(values)
+        )
+
+    hidden_count = 0
     rows = []
     for name in names:
+        if not show_inactive and all(inactive_for_month(name, month) for month in months):
+            hidden_count += 1
+            continue
         counts = []
         reasons = []
         for day in dates:
@@ -114,13 +137,14 @@ def report_for_period(start, end, store_dir=STORE_DIR):
     incomplete = []
     for index in range(len(dates)):
         known = [row['counts'][index] for row in rows if row['counts'][index] is not None]
-        totals.append(sum(known) if known else None)
+        totals.append(sum(known) if known or not rows else None)
         incomplete.append(len(known) != len(rows))
     return {
         'status': 'ready',
         'from': start.isoformat(), 'to': end.isoformat(),
         'dates': [day.isoformat() for day in dates],
         'objects': rows, 'totals': totals, 'incomplete': incomplete,
+        'hidden_count': hidden_count,
     }
 
 

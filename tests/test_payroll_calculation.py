@@ -30,8 +30,8 @@ class PayrollCalculationTests(unittest.TestCase):
             dict(deal_id=2, candidate='Петров', staff='Анна', object_name='Форум Авто', directed_date='2026-10-02', shift_date='2026-10-05'),
         ]
         result = payroll_calculation.calculate(self.path, deals, today=date(2026,11,4))
-        self.assertEqual(result['summary'], [{'staff':'Анна','candidates':2,'amount':9000,'unrated':0}])
-        self.assertEqual(result['totals'], {'candidates':2,'amount':9000,'unrated':0})
+        self.assertEqual(result['summary'], [{'staff':'Анна','candidates':2,'priority_candidates':2,'regular_candidates':0,'amount':9000,'unrated':0}])
+        self.assertEqual(result['totals'], {'candidates':2,'priority_candidates':2,'regular_candidates':0,'amount':9000,'unrated':0})
 
     def test_default_and_priority_rates_do_not_require_saved_rows(self):
         result = payroll_calculation.calculate(self.path, [

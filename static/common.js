@@ -578,3 +578,10 @@ window.getRoleColor = getRoleColor;
 window.stopImpersonation = stopImpersonation;
 
 document.addEventListener('DOMContentLoaded', initPage);
+
+// Только отчётные страницы; админские и редактируемые таблицы не затрагиваем.
+if (['/dashboard', '/reports', '/service', '/payroll'].includes(location.pathname.replace(/\/$/, ''))) {
+    const reportSorting = document.createElement('script');
+    reportSorting.src = '/static/report_sorting.js';
+    document.head.appendChild(reportSorting);
+}

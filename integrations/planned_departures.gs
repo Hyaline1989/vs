@@ -14,7 +14,8 @@ const DEPARTURE_SOURCES = [
   ['Мейджер', '1BlXQCcD1By09gFvaHdKmrBHIGjPRHGT25axJV0q1Rg8'],
   ['БелгранКорм', '16ZjPym0g8oyvxKwxIwrBJNAB7iiBTSQplN4FISyrubc'],
   ['Агама', '1i1Tq3zBvaGacm3oZa8lDf0NFZaYd1g2o19QCGljvYRk'],
-  ['Мираторг ББ', '1t9Tox2Zr_NjEPYusSUPimJC7q2vrOPbs', {mergeMiratorgShifts: true}],
+  // На одном из листов заголовок A1 сокращён до «ф». ФИО во всех сменах — в A.
+  ['Мираторг ББ', '1t9Tox2Zr_NjEPYusSUPimJC7q2vrOPbs', {mergeMiratorgShifts: true, nameCol: 1}],
   ['Индейка Калуга', '17ZFxeIh-tY6Wn4aIq2NKAivQWwhkOCtYdvfWAvsZBts', {nameCol: 2}],
   ['СДТ', '10XEsL8iY0d-wi3rKjMyJXiC7R9P56MXq', {nameCol: 4, dayCol: 13, headerRow: 2}],
   ['КуулКлевер', '1a0wu3r6U0TCCA933m8Xv5zU6ppaCKGqF'],

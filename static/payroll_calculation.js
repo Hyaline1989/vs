@@ -2,6 +2,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const el = id => document.getElementById(id);
     const money = value => Number(value).toLocaleString('ru-RU') + ' ₽';
     const date = value => value.split('-').reverse().join('.');
+    let loadedReport = null;
+    const exportButton = document.createElement('button');
+    exportButton.type = 'button'; exportButton.textContent = 'Скачать Excel'; exportButton.disabled = true;
+    el('payrollLoad').after(exportButton);
+    const exportStatus = document.createElement('p');
+    exportStatus.setAttribute('role', 'status'); el('payrollStatus').after(exportStatus);
+    exportButton.addEventListener('click', async () => {
+        if (!loadedReport) return;
+        const report = loadedReport;
+        exportButton.disabled = true;
+        try {
+            const response = await fetch('/api/reports/candidate-rates/calculation.xlsx', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(report)
+            });
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                throw new Error(error.error || `Ошибка сервера (${response.status})`);
+            }
+            if (!(response.headers.get('content-type') || '').includes('spreadsheetml')) throw new Error('Сервер не вернул Excel. Проверьте вход.');
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a'); link.href = url; link.download = `payroll_${report.month}.xlsx`;
+            document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+            exportStatus.textContent = `Excel за ${report.month} подготовлен.`;
+        } catch (error) { exportStatus.textContent = 'Ошибка выгрузки: ' + error.message; }
+        finally { exportButton.disabled = !loadedReport; }
+    });
     function table(headers, rows) {
         const result = document.createElement('table');
         result.className = 'in-transit-table payroll-result-table';
@@ -16,18 +42,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const button = el('payrollLoad');
         if (!el('payrollMonth').value) { el('payrollStatus').textContent = 'Выберите месяц.'; return; }
         button.disabled = true;
+        loadedReport = null; exportButton.disabled = true; exportStatus.textContent = '';
         el('payrollStatus').textContent = 'Получаем данные из Битрикс24 и рассчитываем начисления...';
         el('payrollSummary').replaceChildren(); el('payrollDetails').replaceChildren(); el('payrollDetailsTitle').hidden = true;
         try {
             const response = await fetch('/api/reports/candidate-rates/calculation?' + new URLSearchParams({month: el('payrollMonth').value}));
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Не удалось выполнить расчёт');
-            const summary = data.summary.map(row => [row.staff, String(row.candidates), row.unrated ? String(row.unrated) : '0', money(row.amount)]);
-            if (summary.length) el('payrollSummary').replaceChildren(table(['Сотрудник','Кандидатов с 1 сменой','Без ставки','Начислено'], summary));
-            const details = data.rows.map(row => [row.staff,row.candidate,row.object,date(row.directed_date),date(row.shift_date),row.amount === null ? row.problem : money(row.amount)]);
+            loadedReport = data; exportButton.disabled = false;
+            const summary = data.summary.map(row => [row.staff, String(row.priority_candidates), String(row.regular_candidates), row.unrated ? String(row.unrated) : '0', money(row.amount)]);
+            if (summary.length) el('payrollSummary').replaceChildren(table(['Сотрудник','Кандидатов с 1 сменой — приоритет','Кандидатов с 1 сменой','Без ставки','Начислено'], summary));
+            const details = data.rows.map(row => [row.staff,row.candidate,row.object,date(row.directed_date),date(row.shift_date),row.category,row.amount === null ? row.problem : money(row.amount)]);
             if (details.length) {
                 el('payrollDetailsTitle').hidden = false;
-                el('payrollDetails').replaceChildren(table(['Сотрудник','Кандидат','Объект','Направлен','1 смена','Начисление'], details));
+                el('payrollDetails').replaceChildren(table(['Сотрудник','Кандидат','Объект','Направлен','1 смена','Категория','Начисление'], details));
             }
             el('payrollStatus').textContent = summary.length
                 ? `Кандидатов: ${data.totals.candidates}. Начислено: ${money(data.totals.amount)}. Без ставки: ${data.totals.unrated}.`

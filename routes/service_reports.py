@@ -3,6 +3,9 @@
 import hmac
 import logging
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 from datetime import date
 from io import BytesIO
 
@@ -17,6 +20,50 @@ from report_refresh_store import get_refresh, advance_rotation_refresh
 
 service_reports_bp = Blueprint('service_reports', __name__, url_prefix='/api/service')
 logger = logging.getLogger(__name__)
+
+_recruitment_pool = ThreadPoolExecutor(max_workers=1)
+_recruitment_jobs = {}
+_recruitment_lock = Lock()
+
+
+def _calculate_recruitment(start, end):
+    from config import BITRIX_WEBHOOK_URL
+    from bitrix_api import ShiftReportAPI
+    from recruitment_results import build_recruitment_results
+    deals = ShiftReportAPI(BITRIX_WEBHOOK_URL).get_manager_result_deals(start.isoformat(), end.isoformat())
+    return build_recruitment_results(deals, start, end)
+
+
+@service_reports_bp.get('/recruitment')
+def get_recruitment():
+    denied = _can_view_shifts()
+    if denied is not None:
+        return denied
+    try:
+        start = date.fromisoformat(request.args.get('from', ''))
+        end = date.fromisoformat(request.args.get('to', ''))
+        if start > end or (end - start).days > 365:
+            raise ValueError
+    except ValueError:
+        return jsonify(error='Выберите корректный период не более 366 дней'), 400
+    key = (start, end)
+    with _recruitment_lock:
+        now = time.monotonic()
+        for old_key, (created, future) in list(_recruitment_jobs.items()):
+            if future.done() and now - created > (30 if future.exception() else 900):
+                del _recruitment_jobs[old_key]
+        if key not in _recruitment_jobs:
+            if len(_recruitment_jobs) >= 32:
+                return jsonify(error='Очередь отчётов заполнена. Повторите позже.'), 429
+            _recruitment_jobs[key] = (now, _recruitment_pool.submit(_calculate_recruitment, start, end))
+        future = _recruitment_jobs[key][1]
+    if not future.done():
+        return jsonify(status='loading'), 202
+    try:
+        return jsonify(status='ready', **future.result())
+    except Exception:
+        logger.exception('Ошибка результатов подбора')
+        return jsonify(error='Не удалось загрузить результаты подбора. Повторите через минуту.'), 502
 
 
 def _load_rotations():
@@ -106,7 +153,7 @@ def _load_requested_shifts():
         raise InvalidPeriod('Дата «По» раньше даты «С»')
     if (end - start).days > 365:
         raise InvalidPeriod('Выберите период не более 366 дней')
-    return report_for_period(start, end)
+    return report_for_period(start, end, show_inactive=request.args.get('show_inactive') == '1')
 
 
 def _can_view_shifts():
@@ -115,6 +162,22 @@ def _can_view_shifts():
     if not current_user.can_view_vip():
         return jsonify(error='Forbidden'), 403
     return None
+
+
+@service_reports_bp.post('/table.xlsx')
+def export_vip_table():
+    denied = _can_view_shifts()
+    if denied is not None:
+        return denied
+    if request.content_length is None or request.content_length > 12 * 1024 * 1024:
+        return jsonify(error='Слишком большой отчёт'), 413
+    from vip_table_export import build_vip_table_xlsx
+    try:
+        output, filename = build_vip_table_xlsx(request.get_json(silent=True))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return jsonify(error='Некорректные данные. Загрузите отчёт заново.'), 400
+    return send_file(output, as_attachment=True, download_name=filename,
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 @service_reports_bp.get('/shifts')

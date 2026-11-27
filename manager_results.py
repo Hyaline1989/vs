@@ -12,6 +12,12 @@ from manager_efficiency import is_excluded_manager
 
 METRICS = ('calls', 'directed', 'checked_in', 'shift_1', 'shift_5')
 PREFIXES = ('(bitrix24)', 'поток', 'нижегородская', 'виртуальный', 'комплект')
+ALLOWED_DEPARTMENT_PREFIXES = ('нижегородская', 'виртуальный', 'поток')
+
+
+def manager_display_name(value):
+    name = re.sub(r'\s+', ' ', (value or '').strip())
+    return re.sub(r'^\(bitrix24\)\s*', '', name, flags=re.IGNORECASE).strip()
 
 
 def manager_key(value):
@@ -31,7 +37,10 @@ def is_potok_manager(value):
 
 
 def eligible_name(value):
-    name = (value or '').strip()
+    name = manager_display_name(value)
+    department, separator, person = name.casefold().partition(' ')
+    if department not in ALLOWED_DEPARTMENT_PREFIXES or not separator or not person.strip():
+        return False
     key = manager_key(name)
     return bool(key) and not is_excluded_manager(name) and not key.startswith(('спутник', 'опер'))
 
@@ -102,7 +111,7 @@ def build_manager_results(calls, deals, previous=None):
             for metric in METRICS[1:]
         }
         rows.append({
-            'system': systems[key], 'manager': names[key], 'key': key[1],
+            'system': systems[key], 'manager': manager_display_name(names[key]), 'key': key[1],
             **item, 'rates': rates, 'change': change,
         })
     def rank(metric, value):
