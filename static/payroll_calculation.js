@@ -3,6 +3,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const money = value => Number(value).toLocaleString('ru-RU') + ' ₽';
     const date = value => value.split('-').reverse().join('.');
     let loadedReport = null;
+    let department = 'komplekt', requestSerial = 0;
+    const departmentNames = {komplekt: 'Комплект', potok: 'Поток', bishkek: 'Бишкек', service: 'Сервис'};
     const exportButton = document.createElement('button');
     exportButton.type = 'button'; exportButton.textContent = 'Скачать Excel'; exportButton.disabled = true;
     el('payrollLoad').after(exportButton);
@@ -22,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (!(response.headers.get('content-type') || '').includes('spreadsheetml')) throw new Error('Сервер не вернул Excel. Проверьте вход.');
             const url = URL.createObjectURL(await response.blob());
-            const link = document.createElement('a'); link.href = url; link.download = `payroll_${report.month}.xlsx`;
+            const link = document.createElement('a'); link.href = url; link.download = `payroll_${report.department || 'komplekt'}_${report.month}.xlsx`;
             document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
             exportStatus.textContent = `Excel за ${report.month} подготовлен.`;
         } catch (error) { exportStatus.textContent = 'Ошибка выгрузки: ' + error.message; }
@@ -38,7 +40,24 @@ document.addEventListener('DOMContentLoaded', () => {
         return result;
     }
     el('payrollMonth').value = getTodayDate().slice(0, 7);
+    el('payrollDepartments').addEventListener('click', event => {
+        const tab = event.target.closest('[data-department]');
+        if (!tab || tab.dataset.department === department) return;
+        department = tab.dataset.department;
+        requestSerial++;
+        loadedReport = null; exportButton.disabled = true; exportStatus.textContent = '';
+        el('payrollLoad').disabled = false;
+        el('payrollDepartments').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === tab)));
+        el('payrollDepartmentTitle').textContent = 'Начисления сотрудникам — ' + departmentNames[department];
+        const active = ['komplekt', 'potok'].includes(department);
+        el('payrollActiveContent').hidden = !active;
+        el('payrollPlaceholder').hidden = active;
+        el('payrollSummary').replaceChildren(); el('payrollDetails').replaceChildren(); el('payrollDetailsTitle').hidden = true;
+        el('payrollStatus').textContent = 'Выберите месяц и нажмите «Рассчитать».';
+    });
     el('payrollLoad').addEventListener('click', async () => {
+        if (!['komplekt', 'potok'].includes(department)) return;
+        const serial = ++requestSerial;
         const button = el('payrollLoad');
         if (!el('payrollMonth').value) { el('payrollStatus').textContent = 'Выберите месяц.'; return; }
         button.disabled = true;
@@ -46,8 +65,9 @@ document.addEventListener('DOMContentLoaded', () => {
         el('payrollStatus').textContent = 'Получаем данные из Битрикс24 и рассчитываем начисления...';
         el('payrollSummary').replaceChildren(); el('payrollDetails').replaceChildren(); el('payrollDetailsTitle').hidden = true;
         try {
-            const response = await fetch('/api/reports/candidate-rates/calculation?' + new URLSearchParams({month: el('payrollMonth').value}));
+            const response = await fetch('/api/reports/candidate-rates/calculation?' + new URLSearchParams({month: el('payrollMonth').value, department}));
             const data = await response.json();
+            if (serial !== requestSerial) return;
             if (!response.ok) throw new Error(data.error || 'Не удалось выполнить расчёт');
             loadedReport = data; exportButton.disabled = false;
             const summary = data.summary.map(row => [row.staff, String(row.priority_candidates), String(row.regular_candidates), row.unrated ? String(row.unrated) : '0', money(row.amount)]);
@@ -66,7 +86,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 el('payrollDetails').append(heading, table(['ID сделки', 'Кандидат', 'Причина'], data.excluded.map(row => [row.deal_id, row.candidate, row.problem])));
             }
         } catch (error) {
+            if (serial !== requestSerial) return;
             el('payrollStatus').textContent = 'Ошибка: ' + error.message;
-        } finally { button.disabled = false; }
+        } finally { if (serial === requestSerial) button.disabled = false; }
     });
 });

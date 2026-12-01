@@ -66,6 +66,9 @@ def history():
 @candidate_rates_bp.get('/calculation')
 def calculation():
     month = request.args.get('month', '')
+    department = request.args.get('department', 'komplekt')
+    if department not in ('komplekt', 'potok'):
+        raise ValueError('Расчёт для этого подразделения пока недоступен')
     import calendar
     from datetime import date
     try:
@@ -73,9 +76,10 @@ def calculation():
     except ValueError:
         raise ValueError('Выберите месяц расчёта')
     last = date(first.year, first.month, calendar.monthrange(first.year, first.month)[1])
-    deals = ShiftReportAPI(BITRIX_WEBHOOK_URL).get_payroll_deals(first.isoformat(), last.isoformat())
+    deals = ShiftReportAPI(BITRIX_WEBHOOK_URL).get_payroll_deals(first.isoformat(), last.isoformat(), department=department)
     result = payroll_calculation.calculate(DB_NAME, deals)
     result['month'] = month
+    result['department'] = department
     return jsonify(result)
 
 

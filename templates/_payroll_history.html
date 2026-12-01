@@ -39,8 +39,16 @@
                 <div id="ratesAudit"></div>
             </div>
             <div id="payrollCalculationPane" hidden>
-                <h2 class="panel-title">Начисления сотрудникам — Комплект</h2>
-                <p>Только Комплект, без Потока, Сервиса, Бишкека, агентов, операторов и Спутника. Это пересчитываемый отчёт: изменение ставок за прошлые даты изменит результат следующего расчёта.</p>
+                <div class="payroll-tabs" id="payrollDepartments" role="group" aria-label="Подразделение для начислений">
+                    <button type="button" class="payroll-tab" data-department="komplekt" aria-pressed="true">Комплект</button>
+                    <button type="button" class="payroll-tab" data-department="potok" aria-pressed="false">Поток</button>
+                    <button type="button" class="payroll-tab" data-department="bishkek" aria-pressed="false">Бишкек</button>
+                    <button type="button" class="payroll-tab" data-department="service" aria-pressed="false">Сервис</button>
+                </div>
+                <h2 class="panel-title" id="payrollDepartmentTitle">Начисления сотрудникам — Комплект</h2>
+                <p id="payrollPlaceholder" hidden>Правила начисления уточняются. Расчёт пока недоступен.</p>
+                <div id="payrollActiveContent">
+                <p>Расчёт только выбранного подразделения, без агентов, операторов и Спутника. Это пересчитываемый отчёт: изменение ставок за прошлые даты изменит результат следующего расчёта.</p>
                 <p>Учитываются кандидаты, направленные в выбранном месяце и впоследствии отработавшие первую смену. Ставка берётся на дату направления.</p>
                 <div class="first-shift-filters">
                     <label>Месяц направления <input type="month" id="payrollMonth" class="date-picker small"></label>
@@ -50,6 +58,7 @@
                 <div id="payrollSummary"></div>
                 <h3 id="payrollDetailsTitle" hidden>Расшифровка по кандидатам</h3>
                 <div id="payrollDetails"></div>
+                </div>
             </div>
         </div>
     </div>

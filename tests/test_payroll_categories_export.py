@@ -40,7 +40,7 @@ class CategoryExportTests(unittest.TestCase):
         self.assertEqual([wb['Начисления'].cell(3,c).value for c in range(2,6)], [3,2,0,16500])
         self.assertEqual(wb['Кандидаты']['B3'].data_type, 's')
         self.assertEqual(wb['Кандидаты']['D3'].number_format, 'dd.mm.yyyy')
-        self.assertEqual(name, 'payroll_2026-10.xlsx')
+        self.assertEqual(name, 'payroll_komplekt_2026-10.xlsx')
 
 
 if __name__ == '__main__': unittest.main()

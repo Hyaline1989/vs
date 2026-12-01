@@ -8,6 +8,10 @@ def build_payroll_xlsx(data):
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
     month = data['month']
+    department = data.get('department', 'komplekt')
+    department_name = {'komplekt': 'Комплект', 'potok': 'Поток'}.get(department)
+    if department_name is None:
+        raise ValueError('Расчёт для этого подразделения пока недоступен')
     date.fromisoformat(month + '-01')
     rows = data['rows']
     if not isinstance(rows, list) or len(rows) > 20000:
@@ -21,9 +25,9 @@ def build_payroll_xlsx(data):
         for cell in ws[ws.max_row]:
             if isinstance(cell.value, str):
                 cell.data_type = 's'
-    append(summary, ['Начисления сотрудникам', month])
+    append(summary, ['Начисления сотрудникам — ' + department_name, month])
     append(summary, ['Сотрудник', 'Кандидатов с 1 сменой — приоритет', 'Кандидатов с 1 сменой', 'Без ставки', 'Начислено'])
-    append(details, ['Кандидаты', month])
+    append(details, ['Кандидаты — ' + department_name, month])
     append(details, ['Сотрудник', 'Кандидат', 'Объект', 'Направлен', '1 смена', 'Категория', 'Начислено', 'Примечание'])
     staff = {}
     for row in rows:
@@ -70,4 +74,4 @@ def build_payroll_xlsx(data):
     output = BytesIO()
     wb.save(output)
     output.seek(0)
-    return output, f'payroll_{month}.xlsx'
+    return output, f'payroll_{department}_{month}.xlsx'

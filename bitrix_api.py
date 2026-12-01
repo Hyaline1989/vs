@@ -1086,12 +1086,17 @@ class ShiftReportAPI:
         logger.info(f"📊 [1 смена] Итоговый отчёт по сотрудникам: {sum(sum(v.values()) for v in result.values()) if result else 0} записей")
         return result
 
-    def get_payroll_deals(self, start_date_str, end_date_str):
-        """Зарплата Комплекта: тот же состав подразделения, что в отчёте по сотрудникам."""
+    def get_payroll_deals(self, start_date_str, end_date_str, department='komplekt'):
+        """Отдельные начисления Комплекта и Потока; общие исключения сохраняются."""
+        if department not in ('komplekt', 'potok'):
+            raise ValueError('Расчёт для этого подразделения пока недоступен')
         deals = self._get_filtered_deals(start_date_str, end_date_str)
         deals = [d for d in deals
-                 if d.get('SOURCE_ID') not in (SOURCE_AGENT, SOURCE_BISHKEK, SOURCE_POTOK)
-                 and not (d.get(FIELD_CC_OPERATOR_REPORT) or '').strip().casefold().startswith(('сервис', 'поток'))]
+                 if d.get('SOURCE_ID') not in (SOURCE_AGENT, SOURCE_BISHKEK)
+                 and not (d.get(FIELD_CC_OPERATOR_REPORT) or '').strip().casefold().startswith(('сервис', 'бишкек'))
+                 and ((d.get('SOURCE_ID') == SOURCE_POTOK or
+                       (d.get(FIELD_CC_OPERATOR_REPORT) or '').strip().casefold().startswith('поток'))
+                      == (department == 'potok'))]
         company_ids = list({d.get(FIELD_COMPANY) for d in deals if d.get(FIELD_COMPANY)})
         companies = self._get_companies_info(company_ids)
         result = []
