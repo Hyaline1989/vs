@@ -4,6 +4,7 @@ from flask import Blueprint, request, jsonify
 from flask_login import login_required, current_user
 from datetime import datetime
 import logging
+import os
 import sqlite3
 import urllib.parse
 from database import (
@@ -26,7 +27,8 @@ logger = logging.getLogger(__name__)
 requirements_admin_bp = Blueprint('requirements_admin', __name__, url_prefix='/api/requirements')
 
 # Инициализируем таблицы при загрузке модуля
-init_vacancy_tables()
+if os.environ.get('VECTOR_SKIP_DB_INIT') != '1':
+    init_vacancy_tables()
 
 
 @requirements_admin_bp.route('/vacancy', methods=['GET'])

@@ -8,6 +8,7 @@ from flask_login import LoginManager, login_required, current_user
 from datetime import datetime, timedelta, timezone
 import logging
 import atexit
+import os
 import redis
 from apscheduler.schedulers.background import BackgroundScheduler
 
@@ -127,7 +128,9 @@ comparer = DataComparer(bitrix_api)
 init_dashboard_apis(bitrix_api, comparer)
 
 # ========== ИНИЦИАЛИЗАЦИЯ БАЗЫ ДАННЫХ ==========
-if init_db():
+if os.environ.get('VECTOR_SKIP_DB_INIT') == '1':
+    logger.info('Локальный запуск: автоматическая подготовка базы отключена')
+elif init_db():
     logger.info("✅ База данных успешно инициализирована")
     init_objects_settings()
     if init_vacancy_tables():
@@ -391,8 +394,11 @@ try:
 except Exception as e:
     logger.warning(f"⚠️ Не удалось запланировать очистку вахтовиков: {e}")
 
-scheduler.start()
-atexit.register(lambda: scheduler.shutdown())
+if os.environ.get('VECTOR_DISABLE_SCHEDULER') != '1':
+    scheduler.start()
+    atexit.register(lambda: scheduler.shutdown())
+else:
+    logger.info('Локальный запуск: фоновые задания отключены')
 
 # ========== ФУНКЦИЯ ДЛЯ АВТОМАТИЧЕСКОГО ЗАПУСКА МИГРАЦИЙ ==========
 

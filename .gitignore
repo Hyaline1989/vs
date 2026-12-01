@@ -12,6 +12,7 @@ security.log
 __pycache__/
 .env
 .venv/
+.venv-local/
 venv/
 static/uploads/help_cards/
 static/uploads/faq/
